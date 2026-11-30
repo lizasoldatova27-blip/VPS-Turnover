@@ -21,6 +21,8 @@ function toast(text, cls = '') {
   setTimeout(() => t.remove(), cls ? 4000 : 2500);
 }
 
+// Rouleau: units ending -124 are the South building, -111 the North building
+function unitName(a) { const u = String(a.unit || ''); if (/rouleau/i.test(a.property || '')) { if (/-124$/.test(u)) return u + ' (South)'; if (/-111$/.test(u)) return u + ' (North)'; } return u; }
 async function api(method, url, body) {
   if (DEMO) return window.VPS_MOCK(method, url, body, S.token);
   const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', ...(S.token ? { Authorization: 'Bearer ' + S.token } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -125,7 +127,7 @@ async function viewMy() {
 }
 function aptTaskCard(g) {
   const t = g.t;
-  return `<div class="card"><div class="row" data-apt="${t.apartment_id}" style="cursor:pointer"><div class="grow"><b>Unit ${esc(t.unit)}</b> · ${esc(shortProp(t.property))}</div>${kindBadge(t.kind)}<span class="muted">›</span></div>
+  return `<div class="card"><div class="row" data-apt="${t.apartment_id}" style="cursor:pointer"><div class="grow"><b>Unit ${esc(unitName(t))}</b> · ${esc(shortProp(t.property))}</div>${kindBadge(t.kind)}<span class="muted">›</span></div>
     ${t.planned_date ? `<div class="muted small">Due: ${fmtDate(t.planned_date)}</div>` : ''}
     <div style="margin-top:6px">${g.items.map((x) => taskRow(x, { mine: true })).join('')}</div></div>`;
 }
@@ -169,7 +171,7 @@ async function viewApts(archived) {
   if (!shown.length) body += `<div class="empty">${archived ? 'Archive is empty' : 'No units yet'}</div>`;
   for (const a of shown) {
     const pct = a.total ? Math.round((a.done / a.total) * 100) : 0;
-    body += `<button class="list-btn" data-apt="${a.id}"><div class="row"><div class="grow"><b style="font-size:17px">Unit ${esc(a.unit)}</b> <span class="muted">· ${esc(shortProp(a.property))}</span></div>${kindBadge(a.kind)}</div>
+    body += `<button class="list-btn" data-apt="${a.id}"><div class="row"><div class="grow"><b style="font-size:17px">Unit ${esc(unitName(a))}</b> <span class="muted">· ${esc(shortProp(a.property))}</span></div>${kindBadge(a.kind)}</div>
       <div class="row muted small" style="margin-top:4px"><span class="grow">${datesLine(a)}${a.done}/${a.total} tasks</span>${a.mine_left ? `<span class="badge" style="background:var(--warnbg);color:var(--warn)">yours: ${a.mine_left}</span>` : ''}${S.user.role === 'admin' && a.unassigned ? ` <span class="badge" style="background:#fde8e6;color:#b02a1c">unassigned: ${a.unassigned}</span>` : ''}${a.total && a.done === a.total ? '<span class="badge done">Complete</span>' : ''}</div>
       <div class="bar"><i style="width:${pct}%"></i></div></button>`;
   }
@@ -191,7 +193,7 @@ async function viewApt(id) {
   const isAdmin = S.user.role === 'admin';
   const done = a.tasks.filter((t) => t.done).length, pct = a.tasks.length ? Math.round(done / a.tasks.length * 100) : 0;
   const sections = []; a.tasks.forEach((t) => { let s = sections.find((x) => x.name === t.section); if (!s) sections.push(s = { name: t.section, items: [] }); s.items.push(t); });
-  let body = `<div class="card"><div class="row"><div class="grow"><b style="font-size:18px">Unit ${esc(a.unit)}</b></div>${kindBadge(a.kind)}</div>
+  let body = `<div class="card"><div class="row"><div class="grow"><b style="font-size:18px">Unit ${esc(unitName(a))}</b></div>${kindBadge(a.kind)}</div>
     <div class="muted">${esc(a.property)}${a.region ? ', ' + esc(a.region) : ''}</div>
     ${a.code ? `<div class="muted small">Code: ${esc(a.code)}</div>` : ''}${datesLine(a, true)}${a.po ? `<div class="small">🧾 PO: <b>${esc(a.po)}</b></div>` : ''}
     ${a.notes ? `<div class="small muted" style="margin-top:4px">${esc(a.notes)}</div>` : ''}
@@ -202,7 +204,7 @@ async function viewApt(id) {
   }
   if (isAdmin) body += `<button class="btn sec" id="addTask">+ Add task</button>
     <div class="row" style="margin-top:10px;gap:8px"><button class="btn sec" id="editApt">Edit</button><button class="btn sec" id="archApt">${a.archived ? 'Restore' : 'Archive'}</button><button class="btn red" id="delApt">Delete</button></div>`;
-  layout(`Unit ${a.unit}`, body, { back: 'apts' });
+  layout(`Unit ${unitName(a)}`, body, { back: 'apts' });
   bindChecks(() => viewApt(id));
   if (!isAdmin) return;
   const pickPerson = async (title) => {
@@ -234,7 +236,7 @@ async function viewApt(id) {
   };
   $app.querySelector('#editApt').onclick = () => location.hash = 'edit-' + id;
   $app.querySelector('#archApt').onclick = async () => { const r = await api('PUT', '/api/apartments/' + id, { ...a, archived: !a.archived }); toast(a.archived ? 'Restored' : r && r.sheet ? 'Moved to archive and Google Sheet ✓' : r && r.error ? 'Archived, but not copied to the sheet: ' + r.error : 'Moved to archive'); location.hash = 'apts'; };
-  $app.querySelector('#delApt').onclick = async () => { if (await confirmBox(`Delete unit ${a.unit} and all its tasks?`)) { await api('DELETE', '/api/apartments/' + id); location.hash = 'apts'; } };
+  $app.querySelector('#delApt').onclick = async () => { if (await confirmBox(`Delete unit ${unitName(a)} and all its tasks?`)) { await api('DELETE', '/api/apartments/' + id); location.hash = 'apts'; } };
 }
 
 // ---------- разбор текста письма ----------
